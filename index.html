@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>VA Community · Nueva contraseña</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f4f6f8;color:#17202a}
+main{width:min(100%,420px);background:#fff;border:1px solid #dfe5ea;border-radius:16px;padding:32px;box-shadow:0 12px 36px rgba(20,35,50,.10)}
+h1{margin:0 0 10px;font-size:1.65rem}p{line-height:1.55;color:#4b5a68}label{display:block;margin:18px 0 7px;font-weight:650}
+input{width:100%;padding:13px 14px;border:1px solid #b9c4ce;border-radius:10px;font:inherit}input:focus{outline:3px solid #b9dcff;border-color:#1677c8}
+button{width:100%;margin-top:24px;padding:13px;border:0;border-radius:10px;background:#1677c8;color:#fff;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}
+#mensaje{display:none;margin-top:20px;padding:13px 14px;border-radius:10px;line-height:1.45}#mensaje.error{display:block;background:#fff0f0;color:#8f1d1d;border:1px solid #f0b8b8}#mensaje.ok{display:block;background:#ecf8ef;color:#176b32;border:1px solid #a9d8b5}.nota{font-size:.92rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Nueva contraseña</h1>
+<p id="intro">Escribe tu nueva contraseña dos veces para completar la recuperación de tu cuenta de VA Community.</p>
+<form id="formulario" novalidate>
+<label for="password">Nueva contraseña</label>
+<input id="password" type="password" autocomplete="new-password" minlength="8" required>
+<label for="confirmacion">Repite la contraseña</label>
+<input id="confirmacion" type="password" autocomplete="new-password" minlength="8" required>
+<p class="nota">Debe tener al menos 8 caracteres.</p>
+<button id="guardar" type="submit">Guardar contraseña</button>
+</form>
+<div id="mensaje" role="alert" aria-live="polite"></div>
+</main>
+<script>
+(function () {
+  "use strict";
+  var SUPABASE_URL = "https://icaaradtcpjirotpmuzb.supabase.co";
+  var SUPABASE_APIKEY = "sb_publishable_uZULZMFA7w1Z5pVutXCM8w_Tf7_E94A";
+  var parametros = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  var accessToken = parametros.get("access_token");
+  var tipo = parametros.get("type");
+  var errorEnlace = parametros.get("error_description") || parametros.get("error");
+  var formulario = document.getElementById("formulario");
+  var password = document.getElementById("password");
+  var confirmacion = document.getElementById("confirmacion");
+  var boton = document.getElementById("guardar");
+  var mensaje = document.getElementById("mensaje");
+  function mostrar(texto, clase) {
+    mensaje.textContent = texto;
+    mensaje.className = clase;
+  }
+  function enlaceInvalido() {
+    boton.disabled = true;
+    password.disabled = true;
+    confirmacion.disabled = true;
+    mostrar("Este enlace de recuperación no es válido o ha caducado. Solicita uno nuevo desde VA Community y ábrelo cuanto antes.", "error");
+  }
+  if (errorEnlace || !accessToken || (tipo && tipo !== "recovery")) {
+    enlaceInvalido();
+    return;
+  }
+  formulario.addEventListener("submit", function (evento) {
+    evento.preventDefault();
+    mensaje.className = "";
+    mensaje.textContent = "";
+    if (password.value.length < 8) {
+      mostrar("La contraseña debe tener al menos 8 caracteres.", "error");
+      password.focus();
+      return;
+    }
+    if (password.value !== confirmacion.value) {
+      mostrar("Las dos contraseñas no coinciden. Revísalas e inténtalo de nuevo.", "error");
+      confirmacion.focus();
+      return;
+    }
+    boton.disabled = true;
+    boton.textContent = "Guardando…";
+    fetch(SUPABASE_URL + "/auth/v1/user", {
+      method: "PUT",
+      headers: {
+        "apikey": SUPABASE_APIKEY,
+        "Authorization": "Bearer " + accessToken,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ password: password.value })
+    }).then(function (respuesta) {
+      return respuesta.json().catch(function () { return {}; }).then(function (datos) {
+        if (!respuesta.ok) {
+          throw new Error(datos.msg || datos.message || datos.error_description || datos.error || "No se pudo actualizar la contraseña.");
+        }
+        return datos;
+      });
+    }).then(function () {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      formulario.reset();
+      password.disabled = true;
+      confirmacion.disabled = true;
+      boton.textContent = "Contraseña guardada";
+      mostrar("Tu contraseña se ha actualizado correctamente. Ya puedes cerrar esta página y volver a VA Community para iniciar sesión.", "ok");
+    }).catch(function (error) {
+      boton.disabled = false;
+      boton.textContent = "Guardar contraseña";
+      mostrar("No se pudo guardar la contraseña: " + error.message + " Si el enlace ha caducado, solicita uno nuevo.", "error");
+    });
+  });
+})();
+</script>
+</body>
+</html>
